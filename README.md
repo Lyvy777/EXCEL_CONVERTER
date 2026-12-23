@@ -42,5 +42,3 @@ Then open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 1. Select or drag a spreadsheet into the upload area.
 2. Choose **Convert & Preview** to check the first five generated messages.
 3. Choose **Download SMS Output (.xlsx)** to download the full conversion.
-
-The generated message includes the customer name, minimum amount due, due date, Paybill 200999 instructions, and a note to ignore the reminder if payment has already been made.
