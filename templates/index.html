@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment SMS Converter</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 40px 36px;
+      max-width: 540px;
+      width: 100%;
+    }
+
+    h1 { font-size: 1.4rem; color: #1a2b3c; margin-bottom: 6px; }
+
+    .subtitle { font-size: 0.88rem; color: #6b7280; margin-bottom: 28px; }
+
+    .upload-zone {
+      border: 2px dashed #3b82f6;
+      border-radius: 10px;
+      background: #eff6ff;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover { background: #dbeafe; }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0;
+      cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { font-size: 2.4rem; margin-bottom: 8px; }
+    .upload-label { font-size: 0.95rem; color: #3b82f6; font-weight: 600; }
+    .upload-hint  { font-size: 0.80rem; color: #9ca3af; margin-top: 4px; }
+
+    #file-name { margin-top: 10px; font-size: 0.85rem; color: #374151; min-height: 1.2em; }
+
+    .columns-hint {
+      margin-top: 20px;
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: #6b7280;
+      line-height: 1.6;
+    }
+    .columns-hint strong { color: #374151; }
+
+    .btn {
+      display: block; width: 100%; margin-top: 24px; padding: 13px;
+      background: #3b82f6; color: #fff; border: none;
+      border-radius: 8px; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s, opacity 0.2s;
+    }
+    .btn:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { background: #2563eb; }
+
+    #status {
+      margin-top: 16px; font-size: 0.88rem;
+      text-align: center; min-height: 1.4em;
+    }
+    .ok  { color: #16a34a; }
+    .err { color: #dc2626; }
+
+    #preview-wrap { display: none; margin-top: 28px; }
+    #preview-wrap h2 { font-size: 0.95rem; color: #374151; margin-bottom: 10px; }
+
+    .table-scroll { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.80rem; }
+    th {
+      background: #3b82f6; color: #fff;
+      padding: 7px 10px; text-align: left;
+      white-space: nowrap;
+    }
+    td {
+      padding: 6px 10px; border-bottom: 1px solid #e5e7eb;
+      color: #374151; word-break: break-word;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #f9fafb; }
+
+    .dl-btn {
+      display: block; width: 100%; margin-top: 16px; padding: 12px;
+      background: #16a34a; color: #fff; border: none;
+      border-radius: 8px; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s;
+    }
+    .dl-btn:hover { background: #15803d; }
+
+    .spinner {
+      display: none;
+      margin: 0 auto 0 8px;
+      width: 16px; height: 16px;
+      border: 2px solid #fff;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>📊 Excel Converter</h1>
+  <p class="subtitle">Upload your payment spreadsheet and download an SMS-ready file.</p>
+
+  <div class="upload-zone" id="drop-zone">
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" />
+    <div class="upload-icon">📂</div>
+    <div class="upload-label">Click or drag &amp; drop your Excel file</div>
+    <div class="upload-hint">Accepts .xlsx / .xls / .csv</div>
+  </div>
+
+  <div id="file-name"></div>
+
+  <div class="columns-hint">
+    Required columns in your file (column names are flexible):<br/>
+    <strong>First Name &nbsp;|&nbsp; Due Payment Date &nbsp;|&nbsp; Minimum Payment Due &nbsp;|&nbsp; Mobile Number</strong><br/>
+    <span style="font-size:0.78rem"></span>
+  </div>
+
+  <button class="btn" id="convert-btn" disabled>
+    Convert &amp; Preview <span class="spinner" id="spinner"></span>
+  </button>
+  <div id="status"></div>
+
+  <div id="preview-wrap">
+    <h2>Preview (first 5 rows)</h2>
+    <div class="table-scroll">
+      <table id="preview-table"></table>
+    </div>
+    <button class="dl-btn" id="download-btn">⬇ Download SMS Output (.xlsx)</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var fileInput   = document.getElementById('file-input');
+  var convertBtn  = document.getElementById('convert-btn');
+  var dlBtn       = document.getElementById('download-btn');
+  var statusEl    = document.getElementById('status');
+  var fileNameEl  = document.getElementById('file-name');
+  var previewWrap = document.getElementById('preview-wrap');
+  var previewTbl  = document.getElementById('preview-table');
+  var spinner     = document.getElementById('spinner');
+
+  var currentFile  = null;
+  var previewRows  = [];
+
+  var dropZone = document.getElementById('drop-zone');
+  ['dragenter', 'dragover'].forEach(function (eventName) {
+    dropZone.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      dropZone.style.background = '#dbeafe';
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (eventName) {
+    dropZone.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      dropZone.style.background = '';
+    });
+  });
+  dropZone.addEventListener('drop', function (event) {
+    var files = event.dataTransfer.files;
+    if (!files.length) return;
+
+    if (!/\.(xlsx|xls|csv)$/i.test(files[0].name)) {
+      statusEl.className = 'err';
+      statusEl.textContent = '✗ Unsupported file type.';
+      return;
+    }
+
+    currentFile = files[0];
+    fileNameEl.textContent = '📄 ' + currentFile.name;
+    convertBtn.disabled = false;
+    statusEl.textContent = '';
+    previewWrap.style.display = 'none';
+  });
+
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files.length) {
+      currentFile = fileInput.files[0];
+      fileNameEl.textContent = '📄 ' + currentFile.name;
+      convertBtn.disabled = false;
+      statusEl.textContent = '';
+      previewWrap.style.display = 'none';
+    }
+  });
+
+  convertBtn.addEventListener('click', function () {
+    if (!currentFile) return;
+
+    statusEl.className = '';
+    statusEl.textContent = 'Converting…';
+    convertBtn.disabled = true;
+    spinner.style.display = 'inline-block';
+
+    var fd = new FormData();
+    fd.append('file', currentFile);
+
+    fetch('/preview', { method: 'POST', body: fd })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        spinner.style.display = 'none';
+        convertBtn.disabled = false;
+
+        if (data.error) {
+          statusEl.className = 'err';
+          statusEl.textContent = '✗ ' + data.error;
+          return;
+        }
+
+        previewRows = data.rows;
+        renderPreview(data.rows);
+        statusEl.className = 'ok';
+        statusEl.textContent = '✓ Converted ' + data.total + ' row(s). Preview shows first 5.';
+        previewWrap.style.display = 'block';
+      })
+      .catch(function (err) {
+        spinner.style.display = 'none';
+        convertBtn.disabled = false;
+        statusEl.className = 'err';
+        statusEl.textContent = '✗ Request failed: ' + err.message;
+      });
+  });
+
+  function renderPreview(rows) {
+    var html = '<tr><th>Mobile Number</th><th>Message</th></tr>';
+    rows.forEach(function (r) {
+      html += '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>';
+    });
+    previewTbl.innerHTML = html;
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  dlBtn.addEventListener('click', function () {
+    if (!currentFile) return;
+
+    var fd = new FormData();
+    fd.append('file', currentFile);
+
+    fetch('/convert', { method: 'POST', body: fd })
+      .then(function (res) {
+        if (!res.ok) {
+          return res.json().then(function (j) { throw new Error(j.error || res.statusText); });
+        }
+        return res.blob();
+      })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a   = document.createElement('a');
+        a.href  = url;
+        a.download = 'sms_output.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch(function (err) {
+        statusEl.className = 'err';
+        statusEl.textContent = '✗ Download failed: ' + err.message;
+      });
+  });
+})();
+</script>
+</body>
+</html>
